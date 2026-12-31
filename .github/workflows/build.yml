@@ -1,0 +1,38 @@
+name: build Vermin
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libfribidi0
+          python3 -m pip install pillow
+      - name: Unzip the source and fetch the FM-1 platform
+        run: |
+          unzip -q vermin-github.zip
+          git clone https://github.com/charlesvestal/fm1-base vermin/base
+          git -C vermin/base checkout 8b7e16b8caf75a61c2de6552c133ae41ec2f6d3d
+          git -C vermin/base submodule update --init --recursive
+      - name: JieLi compiler
+        run: |
+          mkdir -p ~/.jieli
+          curl -fL --retry 3 https://pkgman.jieliapp.com/s/linux-toolchain | tar -xJ -C ~/.jieli
+          ln -sfn "$(ls -d ~/.jieli/jieli-linux-toolchains-* | sort | tail -1)" ~/.jieli/toolchain
+      - name: JieLi AC79 SDK
+        run: git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
+      - name: Build
+        working-directory: vermin
+        run: ./build.sh --release 1.0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vermin-firmware
+          path: vermin/app/build/*.fwsc
+          if-no-files-found: error
